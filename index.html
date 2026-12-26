@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#141845">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Babyschlaf</title>
 <meta name="claude:search" content="Einfacher Schlaf-Tracker für Babys. Mit einem großen Knopf wird Schlaf gestartet und gestoppt, darunter stehen die letzten Schlafphasen mit Dauer und Wachzeit.">
@@ -85,13 +89,21 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
 #plan i{position:absolute;left:0;right:0;border-top:1px solid var(--line);font:normal 12px system-ui,sans-serif;color:var(--mute);text-align:left}
 #plan b{position:absolute;min-height:3px;border-radius:4px;background:#6a73d9;left:48px;width:calc(50% - 30px)}
 #plan b.s{background:#a8606e;left:calc(50% + 24px);width:calc(50% - 24px)}
+.tabs button{padding:12px 2px!important}
+.tabs #tab-woche[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+#wochenteil{background:var(--bg);border-radius:14px;padding:14px}
+#woche{display:flex;gap:4px;margin-top:8px}
+#woche>div{flex:1;font-size:11px;color:var(--mute)}
+#woche .spur{position:relative;height:384px;margin:4px 0;border:1px solid var(--line);border-radius:4px}
+#woche b{position:absolute;left:0;width:62%;min-height:2px;background:#6a73d9}
+#woche b.s{left:66%;width:34%;background:#a8606e}
 </style>
 </head>
 <body>
 <main>
 <button id="ansicht" style="display:block;margin:0 0 12px auto;padding:8px 12px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer"></button>
 <p id="vitstatus"></p>
-<nav class="tabs"><button id="tab-schlaf">Schlafen</button><button id="tab-still">Stillen</button><button id="tab-tag">Tag</button></nav>
+<nav class="tabs"><button id="tab-schlaf">Schlafen</button><button id="tab-still">Stillen</button><button id="tab-tag">Tag</button><button id="tab-woche">Woche</button></nav>
 <section class="schlafteil">
 <p id="status"></p>
 <div id="zeit"></div>
@@ -134,6 +146,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
 <h2 class="schlaf">Letzte Schlafphasen</h2>
 <p id="summe"></p>
 <ul id="liste"></ul>
+</section>
+<section id="wochenteil" hidden>
+<strong>Letzte 7 Tage</strong>
+<p id="schnitt"></p>
+<div id="woche"></div>
+<p style="color:var(--mute);margin:8px 0 0">Spalten von 0 Uhr (oben) bis 24 Uhr. Violett Schlaf, rosa Stillen.</p>
 </section>
 <section id="tagteil">
 <div class="datum"><button id="zurueck" aria-label="Vorheriger Tag">‹</button><strong id="datum"></strong><button id="vor" aria-label="Nächster Tag">›</button></div>
@@ -361,14 +379,42 @@ function uebersicht(){
 $('zurueck').onclick=()=>{versatz--;uebersicht()};
 $('vor').onclick=()=>{versatz++;uebersicht()};
 setInterval(uebersicht,60000);
+function wochenbild(){
+  const h=new Date(),box=$('woche');box.innerHTML='';
+  let schlaf=0,still=0,tage=0;
+  const hm=ms=>Math.floor(ms/36e5)+' h '+Math.floor(ms/60000)%60+' min';
+  for(let v=-6;v<=0;v++){
+    const a=new Date(h.getFullYear(),h.getMonth(),h.getDate()+v),z=new Date(h.getFullYear(),h.getMonth(),h.getDate()+v+1);
+    const spalte=document.createElement('div'),spur=document.createElement('div');spur.className='spur';
+    const block=(p,k)=>{
+      const von=Math.max(p.start,+a),bis=Math.min(p.ende||Date.now(),+z);
+      if(bis<=von)return 0;
+      const b=document.createElement('b');b.className=k;
+      b.style.top=(von-a)/(z-a)*100+'%';b.style.height=(bis-von)/(z-a)*100+'%';
+      spur.appendChild(b);return bis-von;
+    };
+    let s=0,t=0;
+    daten.phasen.concat(daten.start?[{start:daten.start}]:[]).forEach(p=>s+=block(p,''));
+    daten.stillen.concat(daten.still?[daten.still]:[]).forEach(p=>t+=block(p,'s'));
+    if(v<0&&(s||t)){schlaf+=s;still+=t;tage++}
+    spalte.append(a.toLocaleDateString('de-AT',{weekday:'short'}),spur,(s/36e5).toLocaleString('de-AT',{maximumFractionDigits:1})+' h');
+    box.appendChild(spalte);
+  }
+  $('schnitt').textContent=tage?'Schnitt pro Tag (ohne heute): Schlaf '+hm(schlaf/tage)+', Stillen '+hm(still/tage):'Der Schnitt erscheint ab dem zweiten Tag mit Einträgen.';
+}
+setInterval(wochenbild,60000);
+$('tab-woche').onclick=()=>tab('woche');
 function tab(name){
-  const still=name==='still',heute=name==='tag';
+  const still=name==='still',heute=name==='tag',woche=name==='woche';
+  $('wochenteil').hidden=!woche;
+  $('tab-woche').setAttribute('aria-pressed',woche);
+  if(woche)wochenbild();
   $('stillteil').hidden=!still;
   $('tagteil').hidden=!heute;
-  document.querySelectorAll('.schlafteil').forEach(e=>e.hidden=still||heute);
+  document.querySelectorAll('.schlafteil').forEach(e=>e.hidden=still||heute||woche);
   $('tab-still').setAttribute('aria-pressed',still);
   $('tab-tag').setAttribute('aria-pressed',heute);
-  $('tab-schlaf').setAttribute('aria-pressed',!still&&!heute);
+  $('tab-schlaf').setAttribute('aria-pressed',!still&&!heute&&!woche);
   if(heute){versatz=0;uebersicht()}
   try{localStorage.setItem(KEY+'-tab',name)}catch(e){}
 }
@@ -453,7 +499,7 @@ function zeigen(teil){
   da.add(teil);
   if(da.size<3)return;
   window.bereit=true;el('sperre').style.display='none';
-  liste();tick();stillliste();stilltick();vitcheck();uebersicht();
+  liste();tick();stillliste();stilltick();vitcheck();uebersicht();wochenbild();
 }
 let laeuft=false;
 onAuthStateChanged(auth,user=>{
