@@ -220,7 +220,11 @@ function liste(){
 }
 $('knopf').onclick=()=>{
   if(daten.start){daten.phasen.unshift({start:daten.start,ende:Date.now()});daten.start=null}
-  else daten.start=Date.now();
+  else{
+    const jetzt=Date.now(),s=daten.still;
+    if(s){daten.stillen.unshift({start:s.start,ende:jetzt,seite:s.seite});daten.still=null}
+    daten.start=jetzt;stillliste();stilltick();
+  }
   speichern();liste();tick();
 };
 $('neu').onclick=()=>{
@@ -290,6 +294,7 @@ for(const k in NAME)$(k).onclick=()=>{
   const s=daten.still,jetzt=Date.now();
   if(s){daten.stillen.unshift({start:s.start,ende:jetzt,seite:s.seite});}
   daten.still=s&&s.seite===k?null:{start:jetzt,seite:k};
+  if(daten.still&&daten.start){daten.phasen.unshift({start:daten.start,ende:jetzt});daten.start=null;liste();tick()}
   $('stillkorr').open=false;$('stillkorrhinweis').textContent='';
   speichern();stillliste();stilltick();
 };
